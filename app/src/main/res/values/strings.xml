@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VelvetAudio</string>
+    <string name="playback_notification_channel_name">VelvetAudio Playback</string>
+    <string name="download_notification_channel_name">Offline Library</string>
+    <string name="widget_name">VelvetAudio Compact</string>
+    <string name="widget_description">Liquid-glass artwork, playback controls, and quick favorites on your home screen.</string>
+    <string name="widget_expanded_name">VelvetAudio Lyric Stage</string>
+    <string name="widget_expanded_description">Expanded 4x2 widget with live active lyric line, artwork tint, and transport controls.</string>
+    <string name="qs_tile_label">VelvetAudio</string>
+    <string name="qs_tile_idle_subtitle">Tap to resume music</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path name="shared_cards" path="lyric_cards/" />
+    <external-files-path name="app_logs" path="logs/" />
+    <files-path name="internal_logs" path="logs/" />
+</paths>

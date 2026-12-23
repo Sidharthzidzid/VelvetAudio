@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Concentric vinyl groove + Velvet V waveform emblem -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F4D3BE"
+        android:strokeAlpha="0.45"
+        android:strokeWidth="2.2"
+        android:pathData="M54,54m-29,0a29,29 0,1 1,58 0a29,29 0,1 1,-58 0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,37h6.5l13.5,27l13.5,-27H74L57.5,71h-7z" />
+    <path
+        android:fillColor="#E8A87C"
+        android:pathData="M54,67m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0" />
+</vector>

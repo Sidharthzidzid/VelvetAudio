@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_description"
+    android:initialLayout="@layout/widget_velvet_player"
+    android:maxResizeWidth="560dp"
+    android:maxResizeHeight="220dp"
+    android:minWidth="250dp"
+    android:minHeight="76dp"
+    android:minResizeWidth="220dp"
+    android:minResizeHeight="68dp"
+    android:previewLayout="@layout/widget_velvet_player"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />
