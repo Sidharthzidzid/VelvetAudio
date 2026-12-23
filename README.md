@@ -3,6 +3,7 @@
 An original Android music streaming & lossless local audio studio built with **Kotlin**, **Jetpack Compose**, **Haze 2.2 Liquid Glass (`haze-glass`)**, **Media3 ExoPlayer**, **Room**, and **NewPipeExtractor**.
 
 ## Signature Features
+ <img src="screen.png" alt="BitChord banner" width="100%" />
 
 - **Liquid glass dock.** The dock samples the artwork-colored backdrop, so scrolling the feed can reuse the same glass background.
 - **YouTube library and discovery.** Connect through Google's Android account picker and consent screen to import playlists you own and liked videos. Home combines public discovery with recent plays and a shelf of your likes. Search, Explore and Auto-Radio remain available to guests.
