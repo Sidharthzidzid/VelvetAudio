@@ -16,6 +16,8 @@ import com.velvetaudio.player.domain.model.isPlaceholderArtistName
 import com.velvetaudio.player.domain.model.parseDiscoverySubtitle
 import com.velvetaudio.player.util.AppLogger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -34,6 +36,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLDecoder
+import java.net.URLEncoder
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -202,10 +205,26 @@ class InnertubeClient(
         withContext(Dispatchers.IO) {
             runCatching {
                 val config = ensureRuntimeConfig()
-                val root = postInnertube("browse", buildBrowsePayload("FEmusic_explore", config = config), config)
-                val sections = parseBrowseSections(root)
-                val moods = parseMoodChips(root)
-                moods to sections
+                coroutineScope {
+                    val exploreDeferred = async {
+                        postInnertube("browse", buildBrowsePayload("FEmusic_explore", config = config), config)
+                    }
+                    val moodsDeferred = async {
+                        runCatching {
+                            postInnertube("browse", buildBrowsePayload("FEmusic_moods_and_genres", config = config), config)
+                        }.getOrNull()
+                    }
+                    val root = exploreDeferred.await()
+                    val moodsRoot = moodsDeferred.await()
+                    val sections = parseBrowseSections(root)
+                    val liveMoods = buildList {
+                        moodsRoot?.let { addAll(parseMoodChips(it)) }
+                        addAll(parseMoodChips(root))
+                    }.distinctBy { it.title.lowercase(Locale.ROOT) }
+                    val moods = liveMoods.ifEmpty { curatedMoodChipsFallback() }.take(20)
+                    AppLogger.d("InnertubeClient", "explore sections=${sections.size} moods=${moods.size} live=${liveMoods.size}")
+                    moods to sections
+                }
             }
         }
 
@@ -508,6 +527,12 @@ class InnertubeClient(
     suspend fun getCollectionDetail(browseId: String, params: String? = null): Result<CollectionDetail> =
         withContext(Dispatchers.IO) {
             runCatching {
+                if (browseId.startsWith(MOOD_PREFIX)) {
+                    return@runCatching loadMoodCollectionDetail(browseId)
+                }
+                if (browseId.startsWith(SESSION_PREFIX)) {
+                    return@runCatching loadSessionCollectionDetail(browseId)
+                }
                 val targetBrowseId = normalizeBrowseId(browseId)
                 val config = ensureRuntimeConfig()
                 val root = postInnertube("browse", buildBrowsePayload(targetBrowseId, params, config), config)
@@ -602,9 +627,115 @@ class InnertubeClient(
                     }
                 }
 
-                initial.copy(tracks = expandedTracks.values.toList())
+                initial.copy(
+                    artworkUrl = initial.artworkUrl ?: expandedTracks.values.firstOrNull()?.artworkUrl,
+                    tracks = expandedTracks.values.toList()
+                )
             }
         }
+
+    private suspend fun loadMoodCollectionDetail(encodedToken: String): CollectionDetail {
+        val parts = encodedToken.split("|")
+        val moodTitle = decodeTokenPart(parts.getOrNull(1)).ifBlank { "Mood Mix" }
+        val targetBrowseId = decodeTokenPart(parts.getOrNull(2))
+        val targetParams = decodeTokenPart(parts.getOrNull(3)).ifBlank { null }
+
+        val expandedTracks = LinkedHashMap<String, Track>()
+        var headerArt: String? = null
+
+        if (targetBrowseId.isNotBlank() && !targetBrowseId.startsWith("curated_")) {
+            val config = ensureRuntimeConfig()
+            val root = runCatching {
+                postInnertube("browse", buildBrowsePayload(targetBrowseId, targetParams, config), config)
+            }.getOrNull()
+
+            if (root != null) {
+                val parsed = parseCollectionDetail(targetBrowseId, root)
+                headerArt = parsed.artworkUrl
+                parsed.tracks.forEach { expandedTracks[it.id] = it }
+
+                if (expandedTracks.size < 10) {
+                    val linkedPlaylists = collectNodes(root, "musicTwoRowItemRenderer")
+                        .mapNotNull { parseTwoRowItem(it) }
+                        .mapNotNull { item ->
+                            val bid = item.browseId ?: item.playlistId?.let { if (it.startsWith("VL")) it else "VL$it" }
+                            bid?.takeIf { it.startsWith("VL") || it.startsWith("OLAK") || it.startsWith("RD") }
+                        }
+                        .distinct()
+                        .take(2)
+                    for (plBrowseId in linkedPlaylists) {
+                        val subDetail = getCollectionDetail(plBrowseId).getOrNull() ?: continue
+                        if (headerArt == null) headerArt = subDetail.artworkUrl
+                        subDetail.tracks.forEach { expandedTracks.putIfAbsent(it.id, it) }
+                        if (expandedTracks.size >= 25) break
+                    }
+                }
+            }
+        }
+
+        if (expandedTracks.size < 12) {
+            val moodQuery = when (moodTitle.lowercase(Locale.ROOT)) {
+                "relax", "chill" -> "chill acoustic relax songs"
+                "feeling blue", "sad" -> "sad emotional acoustic songs"
+                "energy" -> "upbeat pop dance hits"
+                "focus" -> "instrumental lo-fi focus beats"
+                "workout" -> "high energy workout music hits"
+                "romance" -> "romantic love songs acoustic"
+                "party" -> "party dance floor hits"
+                "sleep" -> "calm ambient sleep piano"
+                else -> "$moodTitle mood music songs"
+            }
+            val found = search(moodQuery, SearchFilter.SONGS, hideExplicit = false).getOrDefault(emptyList())
+            found.forEach { item ->
+                if (!item.videoId.isNullOrBlank()) {
+                    expandedTracks.putIfAbsent(item.id, item.toTrack())
+                }
+            }
+        }
+
+        val tracks = expandedTracks.values.toList()
+        return CollectionDetail(
+            browseId = encodedToken,
+            title = moodTitle,
+            subtitle = "YouTube Music · Mood Mix",
+            artworkUrl = headerArt ?: tracks.firstOrNull()?.artworkUrl,
+            type = DiscoveryItemType.PLAYLIST,
+            tracks = tracks
+        )
+    }
+
+    private suspend fun loadSessionCollectionDetail(encodedToken: String): CollectionDetail {
+        val parts = encodedToken.split("|")
+        val title = decodeTokenPart(parts.getOrNull(1)).ifBlank { "Session Mix" }
+        val subtitle = decodeTokenPart(parts.getOrNull(2)).ifBlank { "Curated for this moment" }
+        val query = decodeTokenPart(parts.getOrNull(3)).ifBlank { "$title music hits" }
+
+        val tracks = LinkedHashMap<String, Track>()
+        val songResults = search(query, SearchFilter.SONGS, hideExplicit = false).getOrDefault(emptyList())
+        songResults.forEach { item ->
+            if (!item.videoId.isNullOrBlank()) {
+                tracks.putIfAbsent(item.id, item.toTrack())
+            }
+        }
+        if (tracks.size < 12) {
+            val playlistItem = search(query, SearchFilter.PLAYLISTS, hideExplicit = false)
+                .getOrDefault(emptyList())
+                .firstOrNull { !it.browseId.isNullOrBlank() || !it.playlistId.isNullOrBlank() }
+            val plId = playlistItem?.browseId ?: playlistItem?.playlistId
+            if (!plId.isNullOrBlank()) {
+                getCollectionDetail(plId).getOrNull()?.tracks?.forEach { tracks.putIfAbsent(it.id, it) }
+            }
+        }
+        val list = tracks.values.toList()
+        return CollectionDetail(
+            browseId = encodedToken,
+            title = title,
+            subtitle = subtitle,
+            artworkUrl = list.firstOrNull()?.artworkUrl,
+            type = DiscoveryItemType.PLAYLIST,
+            tracks = list
+        )
+    }
 
     suspend fun fetchTrackMetadata(videoId: String): Pair<String, String?>? = withContext(Dispatchers.IO) {
         if (videoId.isBlank()) return@withContext null
@@ -1335,19 +1466,32 @@ class InnertubeClient(
     private fun parseMoodChips(root: JsonObject): List<MoodChip> {
         val chips = mutableListOf<MoodChip>()
         val paletteAccents = listOf(0xFFE8A87C, 0xFFD9468F, 0xFF00B4D8, 0xFF7B61FF, 0xFF10B981, 0xFFFF6B35)
+        val excludedBrowseIds = setOf(
+            "FEmusic_new_releases",
+            "FEmusic_charts",
+            "FEmusic_moods_and_genres",
+            "FEmusic_podcasts",
+            "FEmusic_home",
+            "FEmusic_library_landing"
+        )
+        val excludedTitles = setOf("new releases", "charts", "moods & genres", "moods and genres", "podcasts", "samples")
+
         collectNodes(root, "musicNavigationButtonRenderer").forEachIndexed { idx, btn ->
             val label = btn["buttonText"]?.extractRunsText() ?: return@forEachIndexed
             val browseEndpoint = btn["clickCommand"]?.jsonObject?.get("browseEndpoint")?.jsonObject
             val browseId = browseEndpoint?.get("browseId")?.jsonPrimitive?.contentOrNull ?: return@forEachIndexed
+            if (browseId in excludedBrowseIds || label.lowercase(Locale.ROOT) in excludedTitles) {
+                return@forEachIndexed
+            }
             val params = browseEndpoint["params"]?.jsonPrimitive?.contentOrNull
             chips += MoodChip(
                 title = label,
                 browseId = browseId,
                 params = params,
-                accentHex = paletteAccents[idx % paletteAccents.size]
+                accentHex = paletteAccents[chips.size % paletteAccents.size]
             )
         }
-        return chips.distinctBy { it.title }
+        return chips.distinctBy { it.title.lowercase(Locale.ROOT) }
     }
 
     private fun parseSearchResults(root: JsonObject, filter: SearchFilter): List<DiscoveryItem> {
@@ -1615,6 +1759,85 @@ class InnertubeClient(
         return out
     }
 
+    /**
+     * Discovers fresh, under-played tracks tailored to a listener's habits by blending
+     * YouTube Music Up Next radio picks from top/recent seeds and deep-cut artist queries.
+     */
+    suspend fun discoverHiddenGemsForHabits(
+        seedTracks: List<Track>,
+        topArtists: List<String>,
+        excludeIds: Set<String>,
+        hideExplicit: Boolean = false,
+        limit: Int = 20
+    ): List<Track> = withContext(Dispatchers.IO) {
+        if (seedTracks.isEmpty() && topArtists.isEmpty()) return@withContext emptyList()
+        val seenKeys = HashSet<String>()
+        val result = ArrayList<Track>()
+        fun accept(track: Track) {
+            if (track.id.isBlank() || track.id in excludeIds) return
+            val titleKey = track.title.lowercase().replace(Regex("[^a-z0-9]"), "")
+            val artistKey = track.artist.lowercase().split(",", "&").firstOrNull().orEmpty().trim()
+            val dedupKey = "$titleKey|$artistKey"
+            if (titleKey.isNotBlank() && seenKeys.add(dedupKey)) {
+                result += track
+            }
+        }
+
+        coroutineScope {
+            val ytSeeds = seedTracks
+                .filter { it.source == TrackSource.YOUTUBE && it.id.isNotBlank() }
+                .distinctBy { it.id }
+                .take(2)
+            val radioJobs = ytSeeds.map { seed ->
+                async {
+                    getUpNextRadio(
+                        videoId = seed.id,
+                        seedTitle = seed.title,
+                        seedArtist = seed.artist,
+                        recentlyPlayedIds = excludeIds,
+                        hideExplicit = hideExplicit,
+                        preferVideos = false,
+                        preferMusicOnly = true
+                    )
+                }
+            }
+            val artistQueries = topArtists
+                .map { it.trim() }
+                .filter {
+                    it.isNotBlank() &&
+                        !it.equals("YouTube Music", ignoreCase = true) &&
+                        !it.equals("Unknown Artist", ignoreCase = true)
+                }
+                .distinctBy { it.lowercase() }
+                .take(2)
+            val searchJobs = artistQueries.mapIndexed { index, artist ->
+                async {
+                    val suffix = if (index % 2 == 0) {
+                        "acoustic OR unplugged OR deep cuts"
+                    } else {
+                        "underrated OR similar vibe songs"
+                    }
+                    search(
+                        query = "$artist $suffix",
+                        filter = SearchFilter.SONGS,
+                        hideExplicit = hideExplicit
+                    ).getOrNull().orEmpty()
+                        .filter { it.type == DiscoveryItemType.SONG || it.type == DiscoveryItemType.VIDEO }
+                        .map { it.toTrack() }
+                }
+            }
+
+            val radioLists = radioJobs.map { runCatching { it.await() }.getOrDefault(emptyList()) }
+            val searchLists = searchJobs.map { runCatching { it.await() }.getOrDefault(emptyList()) }
+            (radioLists.flatten() + searchLists.flatten())
+                .filter { it.id !in excludeIds }
+                .forEach { tr ->
+                    if (result.size < limit) accept(tr)
+                }
+        }
+        result.take(limit)
+    }
+
     private fun JsonElement.extractRunsText(): String? {
         val obj = this as? JsonObject ?: return null
         obj["simpleText"]?.jsonPrimitive?.contentOrNull?.let { return it }
@@ -1666,5 +1889,31 @@ class InnertubeClient(
         private const val WEB_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36"
         private const val DEFAULT_VISITOR_DATA = "Cgt6X3ZlbHZldF92Mg"
+        const val MOOD_PREFIX = "velvet_mood|"
+        const val SESSION_PREFIX = "velvet_session|"
+
+        private fun encodeTokenPart(raw: String): String =
+            URLEncoder.encode(raw, "UTF-8")
+
+        private fun decodeTokenPart(encoded: String?): String =
+            if (encoded.isNullOrBlank()) "" else runCatching { URLDecoder.decode(encoded, "UTF-8") }.getOrDefault(encoded)
+
+        fun encodeMoodBrowseToken(chip: MoodChip): String =
+            if (chip.browseId.startsWith(MOOD_PREFIX)) chip.browseId
+            else "${MOOD_PREFIX}${encodeTokenPart(chip.title)}|${encodeTokenPart(chip.browseId)}|${encodeTokenPart(chip.params.orEmpty())}"
+
+        fun encodeSessionBrowseToken(title: String, subtitle: String, query: String): String =
+            "${SESSION_PREFIX}${encodeTokenPart(title)}|${encodeTokenPart(subtitle)}|${encodeTokenPart(query)}"
+
+        fun curatedMoodChipsFallback(): List<MoodChip> = listOf(
+            MoodChip(title = "Energy", browseId = "curated_energy", accentHex = 0xFF22C55E),
+            MoodChip(title = "Relax", browseId = "curated_relax", accentHex = 0xFF38BDF8),
+            MoodChip(title = "Feeling Blue", browseId = "curated_blue", accentHex = 0xFF6366F1),
+            MoodChip(title = "Focus", browseId = "curated_focus", accentHex = 0xFFA855F7),
+            MoodChip(title = "Workout", browseId = "curated_workout", accentHex = 0xFFEF4444),
+            MoodChip(title = "Romance", browseId = "curated_romance", accentHex = 0xFFEC4899),
+            MoodChip(title = "Party", browseId = "curated_party", accentHex = 0xFFF59E0B),
+            MoodChip(title = "Sleep", browseId = "curated_sleep", accentHex = 0xFF0EA5E9)
+        )
     }
 }

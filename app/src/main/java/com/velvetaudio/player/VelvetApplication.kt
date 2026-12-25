@@ -28,6 +28,7 @@ import com.velvetaudio.player.data.remote.sources.JioSaavnClient
 import com.velvetaudio.player.data.remote.sources.SmbClient
 import com.velvetaudio.player.data.remote.sources.SourceResolverCoordinator
 import com.velvetaudio.player.data.remote.sources.WebDavClient
+import com.velvetaudio.player.data.remote.update.GitHubUpdateChecker
 import com.velvetaudio.player.data.remote.spotify.SpotifyPlaylistImporter
 import com.velvetaudio.player.data.remote.spotify.SpotifyCanvasClient
 import com.velvetaudio.player.data.remote.stats.ArtistGenreClient
@@ -85,6 +86,7 @@ class AppContainer(
     val scrobbleClient = ScrobbleClient(httpClient)
     val driveBackupClient = DriveBackupClient(httpClient)
     val listenTogetherRelay = ListenTogetherRelayClient(httpClient)
+    val updateChecker = GitHubUpdateChecker(httpClient)
     val localScanner = LocalLibraryScanner(application, dao)
     val equalizerManager = EqualizerManager(settingsRepository)
     val ambientMixerEngine = AmbientMixerEngine()

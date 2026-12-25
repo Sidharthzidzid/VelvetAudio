@@ -185,6 +185,7 @@ data class InsightsSummary(
     val totalSessions: Int = 0,
     val activeStreakDays: Int = 0,
     val topTracks: List<Track> = emptyList(),
+    val topTrackPlayCounts: Map<String, Int> = emptyMap(),
     val topArtists: List<ArtistStat> = emptyList(),
     val topGenres: List<GenreStat> = emptyList(),
     val downloadedCount: Int = 0,

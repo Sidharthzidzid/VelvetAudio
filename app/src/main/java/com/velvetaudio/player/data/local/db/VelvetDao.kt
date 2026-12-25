@@ -212,4 +212,7 @@ interface VelvetDao {
         """
     )
     fun observeTopArtists(limit: Int = 6): Flow<List<ArtistPlayAggregate>>
+
+    @Query("SELECT * FROM listening_sessions ORDER BY timestamp DESC")
+    fun observeAllListeningSessions(): Flow<List<ListeningSessionEntity>>
 }

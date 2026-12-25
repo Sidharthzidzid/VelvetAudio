@@ -10,6 +10,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -62,10 +64,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
@@ -92,6 +97,7 @@ fun KineticGlassDock(
     hazeState: HazeState,
     isCompact: Boolean,
     reduceAnimation: Boolean = false,
+    snowEnabled: Boolean = false,
     onOpenNowPlaying: () -> Unit,
     onPlayPause: () -> Unit,
     onSkipNext: () -> Unit,
@@ -122,6 +128,8 @@ fun KineticGlassDock(
         else -> 64.dp
     }
     val dockHeight = lerp(expandedHeight, if (compactLandscape) 48.dp else 52.dp, t)
+    val density = LocalDensity.current
+    val snowPileState = rememberDockSnowpileState(snowEnabled && !reduceAnimation)
 
     Box(
         modifier = modifier
@@ -135,6 +143,26 @@ fun KineticGlassDock(
                 .then(if (isLandscape) Modifier.widthIn(max = 580.dp) else Modifier)
                 .fillMaxWidth()
                 .height(dockHeight)
+                .pointerInput(snowEnabled, reduceAnimation, t) {
+                    if (!snowEnabled || reduceAnimation) return@pointerInput
+                    val insetPx = with(density) { (66.dp * t).toPx() }
+                    val brushStepPx = with(density) { 10.dp.toPx() }
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var lastBrushX = down.position.x
+                        snowPileState.shatterAt(lastBrushX - insetPx, isBrushMove = false)
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            val curX = change.position.x
+                            if (kotlin.math.abs(curX - lastBrushX) >= brushStepPx) {
+                                lastBrushX = curX
+                                snowPileState.shatterAt(curX - insetPx, isBrushMove = true)
+                            }
+                        }
+                    }
+                }
         ) {
         // Expanded Navigation Bar — tucks down & fades cleanly without resizing its drawBackdrop box to zero
         if (t < 0.56f) {
@@ -274,6 +302,25 @@ fun KineticGlassDock(
                 }
             }
         }
+
+        val snowBaselineOffsetPx = with(density) {
+            if (!hasTrack && t < 0.5f) {
+                (6.dp * (1f - t * 2f)).roundToPx()
+            } else {
+                0
+            }
+        }
+        DockSnowpileOverlay(
+            state = snowPileState,
+            snowEnabled = snowEnabled && !reduceAnimation,
+            reduceAnimation = reduceAnimation,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .offset { IntOffset(0, snowBaselineOffsetPx) }
+                .fillMaxWidth()
+                .padding(horizontal = (66.dp * t).coerceAtLeast(0.dp))
+                .height(1.5.dp)
+        )
         }
     }
 }

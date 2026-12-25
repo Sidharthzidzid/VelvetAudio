@@ -115,6 +115,7 @@ data class SettingsSheetCallbacks(
     val onContentLanguageSelect: (String) -> Unit,
     val onDynamicThemeToggle: (Boolean) -> Unit,
     val onLiquidGlassToggle: (Boolean) -> Unit,
+    val onSeasonalEffectsToggle: (Boolean) -> Unit = {},
     val onPrefetchNextToggle: (Boolean) -> Unit,
     val onLowPowerBackdropToggle: (Boolean) -> Unit,
     val onMinLocalDurationSelect: (Int) -> Unit,
@@ -485,6 +486,7 @@ fun SettingsCategoryModalSheet(
                 SettingsCategorySheet.APPEARANCE -> {
                     Text("Appearance", style = MaterialTheme.typography.titleLarge)
                     SheetToggleRow("Liquid Glass Refraction", "Live optical light bending across bars, search, and dock", settings.liquidGlassEnabled, palette.primaryAccent, callbacks.onLiquidGlassToggle)
+                    SheetToggleRow("Seasonal Effects", "Christmas snowfall, New Year sparkles & seasonal Home mixes", settings.seasonalEffectsEnabled, palette.primaryAccent, callbacks.onSeasonalEffectsToggle)
                     SheetToggleRow("Dynamic Artwork Theme", "Extract ambient color aura from current album art", settings.dynamicArtworkTheme, palette.primaryAccent, callbacks.onDynamicThemeToggle)
                 }
 

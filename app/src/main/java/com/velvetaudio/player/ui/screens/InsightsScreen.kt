@@ -40,6 +40,7 @@ import java.util.Locale
 @Composable
 fun InsightsScreen(
     insights: InsightsSummary,
+    hiddenGems: List<Track> = emptyList(),
     currentTrackId: String?,
     onPlayQueue: (List<Track>, Int) -> Unit,
     onTrackMoreClick: (Track) -> Unit,
@@ -284,6 +285,32 @@ fun InsightsScreen(
                         }
                     }
                 }
+            }
+        }
+
+        if (hiddenGems.isNotEmpty()) {
+            item {
+                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    Text(
+                        text = "Hidden Gems",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White
+                    )
+                    Text(
+                        text = "Auto-curated around your listening habits",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.primaryAccent.copy(alpha = 0.85f)
+                    )
+                }
+            }
+            itemsIndexed(hiddenGems.take(10), key = { idx, t -> "gem_${idx}_${t.id}" }) { idx, track ->
+                TrackRowItem(
+                    track = track,
+                    isPlayingCurrent = track.id == currentTrackId,
+                    onClick = { onPlayQueue(hiddenGems, idx) },
+                    onMoreClick = { onTrackMoreClick(track) },
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
             }
         }
 

@@ -10,8 +10,10 @@ import android.provider.OpenableColumns
 import android.util.Base64
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.velvetaudio.player.BuildConfig
 import com.velvetaudio.player.VelvetApplication
 import androidx.compose.ui.graphics.toArgb
+import com.velvetaudio.player.data.local.db.ListeningSessionEntity
 import com.velvetaudio.player.data.local.db.PlaylistEntity
 import com.velvetaudio.player.data.local.db.PlaylistSummary
 import com.velvetaudio.player.data.local.db.SearchHistoryEntity
@@ -37,6 +39,9 @@ import com.velvetaudio.player.data.remote.sources.AddonClient
 import com.velvetaudio.player.data.remote.sources.SmbConfig
 import com.velvetaudio.player.data.remote.sources.WebDavConfig
 import com.velvetaudio.player.data.remote.spotify.SpotifyImportProgress
+import com.velvetaudio.player.data.remote.update.ApkInstallOutcome
+import com.velvetaudio.player.data.remote.update.GitHubReleaseInfo
+import com.velvetaudio.player.data.remote.update.UpdateDownloadState
 import com.velvetaudio.player.data.remote.youtube.BestPartAnalyzer
 import com.velvetaudio.player.data.remote.youtube.BestPartResolution
 import com.velvetaudio.player.data.remote.youtube.BestPartSource
@@ -171,8 +176,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val playlists: StateFlow<List<PlaylistSummary>> = container.dao.observePlaylistSummaries()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val smartMixes: StateFlow<List<SmartMix>> = container.dao.observeAllSongs()
-        .map { SmartPlaylistEngine.buildSmartMixes(it) }
+    private val habitHiddenGems = MutableStateFlow<List<Track>>(emptyList())
+    private var lastHabitSignature: String? = null
+
+    val smartMixes: StateFlow<List<SmartMix>> = combine(
+        container.dao.observeAllSongs(),
+        container.dao.observeAllListeningSessions(),
+        habitHiddenGems
+    ) { songs, sessions, habitGems ->
+        SmartPlaylistEngine.buildSmartMixes(
+            songs = songs,
+            sessions = sessions,
+            habitHiddenGems = habitGems
+        )
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val hiddenGems: StateFlow<List<Track>> = combine(
+        container.dao.observeAllSongs(),
+        container.dao.observeAllListeningSessions(),
+        habitHiddenGems
+    ) { songs, sessions, habitGems ->
+        val heavyIds = SmartPlaylistEngine.buildHeavyRotation(songs, sessions, limit = 10)
+            .mapTo(HashSet()) { it.id }
+        SmartPlaylistEngine.buildHiddenGems(
+            songs = songs,
+            sessions = sessions,
+            habitRecommendations = habitGems,
+            excludeIds = heavyIds,
+            limit = 24
+        )
+    }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val lyricOffsetMs: StateFlow<Long> = combine(playerState, settings) { pState, userSettings ->
@@ -190,20 +224,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         container.dao.observeTotalListeningMs(),
         container.dao.observeTotalSessionCount(),
         container.dao.observeActiveDays(),
-        container.dao.observeTopPlayedSongs(10),
+        container.dao.observeAllSongs(),
         container.dao.observeTopArtists(8),
         likedSongs,
         downloadedSongs,
         localSongs,
         settings,
-        genreRevision
+        genreRevision,
+        container.dao.observeAllListeningSessions()
     ) { values ->
         val totalMs = values[0] as Long
         val totalSessions = values[1] as Int
         @Suppress("UNCHECKED_CAST")
         val days = values[2] as List<String>
         @Suppress("UNCHECKED_CAST")
-        val topSongs = (values[3] as List<SongEntity>).map { it.toDomain() }
+        val allSongs = values[3] as List<SongEntity>
         @Suppress("UNCHECKED_CAST")
         val topArtistsRaw = values[4] as List<com.velvetaudio.player.data.local.db.ArtistPlayAggregate>
         @Suppress("UNCHECKED_CAST")
@@ -213,6 +248,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         @Suppress("UNCHECKED_CAST")
         val local = values[7] as List<Track>
         val userSettings = values[8] as UserSettings
+        @Suppress("UNCHECKED_CAST")
+        val allSessions = values[10] as List<ListeningSessionEntity>
+
+        val topSongs = SmartPlaylistEngine.buildHeavyRotation(
+            songs = allSongs,
+            sessions = allSessions,
+            limit = 15
+        )
+        val topPlayCounts = SmartPlaylistEngine.buildHeavyRotationPlayCounts(
+            songs = allSongs,
+            sessions = allSessions
+        )
 
         val topArtists = topArtistsRaw.map { ArtistStat(it.artist, it.playCount, it.totalMs) }
         val genres = container.artistGenreClient.buildGenreBreakdown(
@@ -225,6 +272,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             totalSessions = totalSessions,
             activeStreakDays = days.size,
             topTracks = topSongs,
+            topTrackPlayCounts = topPlayCounts,
             topArtists = topArtists,
             topGenres = genres,
             downloadedCount = downloaded.size,
@@ -268,6 +316,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _sourceActionStatus = MutableStateFlow<String?>(null)
     val sourceActionStatus: StateFlow<String?> = _sourceActionStatus.asStateFlow()
+
+    private val _availableUpdate = MutableStateFlow<GitHubReleaseInfo?>(null)
+    val availableUpdate: StateFlow<GitHubReleaseInfo?> = _availableUpdate.asStateFlow()
+
+    private val _isCheckingForUpdate = MutableStateFlow(false)
+    val isCheckingForUpdate: StateFlow<Boolean> = _isCheckingForUpdate.asStateFlow()
+
+    private val _updateCheckStatus = MutableStateFlow<String?>(null)
+    val updateCheckStatus: StateFlow<String?> = _updateCheckStatus.asStateFlow()
+
+    private val _updateDownloadState = MutableStateFlow<UpdateDownloadState>(UpdateDownloadState.Idle)
+    val updateDownloadState: StateFlow<UpdateDownloadState> = _updateDownloadState.asStateFlow()
 
     private val _isScanningRemote = MutableStateFlow(false)
     val isScanningRemote: StateFlow<Boolean> = _isScanningRemote.asStateFlow()
@@ -365,6 +425,62 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (saved.customPartyServerUrl.isNotBlank()) {
                     container.listenTogetherRelay.probeHealth(saved.customPartyServerUrl)
+                }
+                if (saved.autoCheckUpdatesEnabled) {
+                    launch {
+                        delay(1_800L)
+                        checkForUpdates(manual = false)
+                    }
+                }
+            }
+        }
+
+        // Auto-refresh habit-based Hidden Gems when listening sessions or top tracks evolve
+        viewModelScope.launch {
+            combine(
+                container.dao.observeAllListeningSessions(),
+                container.dao.observeAllSongs(),
+                settings.map { it.hideExplicitContent }.distinctUntilChanged()
+            ) { sessions, songs, hideExplicit ->
+                Triple(sessions, songs, hideExplicit)
+            }.collectLatest { (sessions, songs, hideExplicit) ->
+                val topArtists = sessions
+                    .groupBy { it.artist }
+                    .entries
+                    .sortedByDescending { (_, list) -> list.sumOf { s -> s.listenedMs } }
+                    .map { it.key }
+                    .take(4)
+                    .ifEmpty {
+                        songs.filter { it.playCount >= 1 || it.isLiked }
+                            .sortedByDescending { it.playCount }
+                            .map { it.artist }
+                            .distinct()
+                            .take(4)
+                    }
+                val seedTracks = songs
+                    .filter { (it.playCount >= 1 || it.isLiked) && it.source == TrackSource.YOUTUBE.name }
+                    .sortedByDescending { it.lastPlayedAt ?: it.likedAt ?: 0L }
+                    .take(4)
+                    .map { it.toDomain() }
+                val signature = "${sessions.size}|${topArtists.joinToString(",")}|${seedTracks.joinToString(",") { it.id }}|$hideExplicit"
+                if (signature == lastHabitSignature && habitHiddenGems.value.isNotEmpty()) return@collectLatest
+                if (topArtists.isEmpty() && seedTracks.isEmpty()) return@collectLatest
+
+                delay(if (lastHabitSignature == null) 350L else 1800L)
+                lastHabitSignature = signature
+                val heavyIds = SmartPlaylistEngine.buildHeavyRotation(songs, sessions, limit = 10)
+                    .mapTo(HashSet()) { it.id }
+                val fresh = runCatching {
+                    container.innertubeClient.discoverHiddenGemsForHabits(
+                        seedTracks = seedTracks,
+                        topArtists = topArtists,
+                        excludeIds = heavyIds,
+                        hideExplicit = hideExplicit,
+                        limit = 20
+                    )
+                }.getOrDefault(emptyList())
+                if (fresh.isNotEmpty()) {
+                    habitHiddenGems.value = fresh
                 }
             }
         }
@@ -1436,6 +1552,86 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private val rewindAudioController by lazy {
+        com.velvetaudio.player.player.RewindStoryAudioController(
+            context = app,
+            innertubeClient = container.innertubeClient,
+            lrclibClient = container.lrclibClient,
+            streamResolver = container.streamResolver,
+            sourceCoordinator = container.sourceCoordinator
+        )
+    }
+
+    val rewindAudioState: StateFlow<com.velvetaudio.player.player.RewindStoryAudioState>
+        get() = rewindAudioController.state
+
+    private var rewindPausedMainPlayback = false
+
+    fun onRewindStoryOpened() {
+        val wasPlaying = playerState.value.isPlaying
+        rewindPausedMainPlayback = wasPlaying
+        if (wasPlaying) {
+            container.playbackEngine.pause()
+        }
+        AppLogger.i("RewindStory", "Opened Velvet Rewind story session (pausedMain=$wasPlaying)")
+    }
+
+    fun onRewindSlideSelected(pageIndex: Int) {
+        val insights = insightsSummary.value
+        val gems = hiddenGems.value
+        val recents = recentlyPlayed.value
+        val liked = likedSongs.value
+        val (selectedTrack, preferBestPart) = when (pageIndex) {
+            0 -> (insights.topTracks.firstOrNull() ?: recents.firstOrNull() ?: playerState.value.currentTrack) to false
+            1 -> (insights.topTracks.firstOrNull() ?: recents.firstOrNull()) to true
+            2 -> (insights.topTracks.getOrNull(1) ?: insights.topTracks.firstOrNull() ?: recents.firstOrNull()) to true
+            3 -> {
+                val topArtistName = insights.topArtists.firstOrNull()?.artist
+                val artistTrack = if (!topArtistName.isNullOrBlank()) {
+                    (insights.topTracks + recents + liked + gems).firstOrNull {
+                        it.artist.contains(topArtistName, ignoreCase = true)
+                    }
+                } else {
+                    null
+                }
+                (artistTrack ?: insights.topTracks.firstOrNull() ?: recents.firstOrNull()) to true
+            }
+            4 -> (gems.firstOrNull() ?: insights.topTracks.lastOrNull() ?: recents.firstOrNull()) to true
+            else -> (liked.firstOrNull() ?: insights.topTracks.firstOrNull() ?: recents.firstOrNull()) to true
+        }
+        AppLogger.i(
+            "RewindStory",
+            "Slide $pageIndex -> track='${selectedTrack?.title}' (${selectedTrack?.id}) bestPart=$preferBestPart"
+        )
+        rewindAudioController.playTrackForSlide(
+            track = selectedTrack,
+            preferBestPart = preferBestPart,
+            settings = settings.value
+        )
+    }
+
+    fun setRewindStoryHoldPaused(paused: Boolean) {
+        rewindAudioController.setHoldPaused(paused)
+    }
+
+    fun toggleRewindStoryMute() {
+        rewindAudioController.toggleMute()
+    }
+
+    fun onRewindStoryClosed() {
+        AppLogger.i("RewindStory", "Closed Velvet Rewind story session (resumeMain=$rewindPausedMainPlayback)")
+        rewindAudioController.stopAndRelease()
+        if (rewindPausedMainPlayback) {
+            rewindPausedMainPlayback = false
+            container.playbackEngine.play()
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        rewindAudioController.stopAndRelease()
+    }
+
     fun saveRewindTopMixAsPlaylist() {
         val tracks = insightsSummary.value.topTracks.take(20)
         if (tracks.isEmpty()) return
@@ -1992,6 +2188,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setDisableBlendEffects(enabled: Boolean) =
         viewModelScope.launch { container.settingsRepository.setDisableBlendEffects(enabled) }
 
+    fun setSeasonalEffectsEnabled(enabled: Boolean) =
+        viewModelScope.launch { container.settingsRepository.setSeasonalEffectsEnabled(enabled) }
+
     fun setFullScreenCoverArt(enabled: Boolean) =
         viewModelScope.launch { container.settingsRepository.setFullScreenCoverArt(enabled) }
 
@@ -2081,6 +2280,101 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setAppLoggingEnabled(enabled: Boolean) {
         com.velvetaudio.player.util.AppLogger.setEnabled(enabled)
         viewModelScope.launch { container.settingsRepository.setAppLoggingEnabled(enabled) }
+    }
+
+    fun setAutoCheckUpdatesEnabled(enabled: Boolean) =
+        viewModelScope.launch { container.settingsRepository.setAutoCheckUpdatesEnabled(enabled) }
+
+    fun checkForUpdates(manual: Boolean = true) {
+        if (_isCheckingForUpdate.value) return
+        viewModelScope.launch {
+            _isCheckingForUpdate.value = true
+            if (manual) {
+                _updateCheckStatus.value = "Checking GitHub releases..."
+            }
+            container.updateChecker.checkForUpdate(BuildConfig.VERSION_NAME)
+                .onSuccess { release ->
+                    if (release == null) {
+                        if (manual) {
+                            _updateCheckStatus.value = "Up to date (v${BuildConfig.VERSION_NAME})"
+                        }
+                    } else if (!manual && release.tagName == settings.value.skippedUpdateTag) {
+                        AppLogger.d("UpdateCheck", "Skipping update dialog for user-skipped tag=${release.tagName}")
+                    } else {
+                        if (_availableUpdate.value?.tagName != release.tagName) {
+                            _updateDownloadState.value = UpdateDownloadState.Idle
+                        }
+                        _availableUpdate.value = release
+                        _updateCheckStatus.value = "Update ${release.tagName} available"
+                    }
+                }
+                .onFailure { err ->
+                    AppLogger.w("UpdateCheck", "Update check failed: ${err.message}")
+                    if (manual) {
+                        _updateCheckStatus.value = err.localizedMessage ?: "Could not check for updates"
+                    }
+                }
+            _isCheckingForUpdate.value = false
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        _availableUpdate.value = null
+    }
+
+    fun skipUpdateVersion(tagName: String) {
+        viewModelScope.launch {
+            container.settingsRepository.setSkippedUpdateTag(tagName)
+        }
+        _availableUpdate.value = null
+    }
+
+    fun downloadAndInstallUpdate(release: GitHubReleaseInfo) {
+        val currentState = _updateDownloadState.value
+        when (currentState) {
+            is UpdateDownloadState.Downloading -> return
+            is UpdateDownloadState.ReadyToInstall -> {
+                triggerApkInstall(currentState.apkFile)
+                return
+            }
+            is UpdateDownloadState.NeedsInstallPermission -> {
+                triggerApkInstall(currentState.apkFile)
+                return
+            }
+            else -> Unit
+        }
+        viewModelScope.launch {
+            _updateDownloadState.value = UpdateDownloadState.Downloading(0L, release.apkSizeBytes ?: -1L, 0f)
+            container.updateChecker.downloadReleaseApk(
+                context = app,
+                release = release,
+                onProgress = { downloaded, total ->
+                    val frac = if (total > 0L) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+                    _updateDownloadState.value = UpdateDownloadState.Downloading(downloaded, total, frac)
+                }
+            ).onSuccess { apkFile ->
+                triggerApkInstall(apkFile)
+            }.onFailure { err ->
+                _updateDownloadState.value = UpdateDownloadState.Error(
+                    err.localizedMessage ?: "Download failed"
+                )
+            }
+        }
+    }
+
+    private fun triggerApkInstall(apkFile: File) {
+        when (val outcome = container.updateChecker.launchApkInstaller(app, apkFile)) {
+            is ApkInstallOutcome.LaunchedInstaller -> {
+                _updateDownloadState.value = UpdateDownloadState.ReadyToInstall(apkFile)
+            }
+            is ApkInstallOutcome.NeedsPermission -> {
+                _updateDownloadState.value = UpdateDownloadState.NeedsInstallPermission(apkFile, outcome.settingsIntent)
+                runCatching { app.startActivity(outcome.settingsIntent) }
+            }
+            is ApkInstallOutcome.Failed -> {
+                _updateDownloadState.value = UpdateDownloadState.Error(outcome.message)
+            }
+        }
     }
 
     fun setAppIconVariant(variant: AppIconVariant) {

@@ -160,6 +160,7 @@ data class UserSettings(
     val romanizedOnlyLyrics: Boolean = false,
     val translationLanguageCode: String = "",
     val dynamicArtworkTheme: Boolean = true,
+    val seasonalEffectsEnabled: Boolean = true,
 
     // Performance
     val highPerformanceMode: Boolean = true,
@@ -182,6 +183,8 @@ data class UserSettings(
     val bestPartButton: Boolean = true,
     val showStatsForNerds: Boolean = true,
     val appLoggingEnabled: Boolean = true,
+    val autoCheckUpdatesEnabled: Boolean = true,
+    val skippedUpdateTag: String? = null,
     val appIconVariant: AppIconVariant = AppIconVariant.DEFAULT,
 
     // Backup & Genre Enrichment + Listen Together Relay
@@ -318,6 +321,7 @@ class SettingsRepository(private val context: Context) {
         val ROMANIZED_ONLY_LYRICS = booleanPreferencesKey("romanized_only_lyrics")
         val TRANSLATION_LANG_CODE = stringPreferencesKey("translation_language_code")
         val DYNAMIC_ARTWORK_THEME = booleanPreferencesKey("dynamic_artwork_theme")
+        val SEASONAL_EFFECTS_ENABLED = booleanPreferencesKey("seasonal_effects_enabled")
 
         val HIGH_PERFORMANCE_MODE = booleanPreferencesKey("high_performance_mode")
         val REFRESH_RATE_HZ = intPreferencesKey("refresh_rate_hz")
@@ -337,6 +341,8 @@ class SettingsRepository(private val context: Context) {
         val BEST_PART_BUTTON = booleanPreferencesKey("best_part_button")
         val SHOW_STATS_FOR_NERDS = booleanPreferencesKey("show_stats_for_nerds")
         val APP_LOGGING_ENABLED = booleanPreferencesKey("app_logging_enabled")
+        val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates_enabled")
+        val SKIPPED_UPDATE_TAG = stringPreferencesKey("skipped_update_tag")
         val APP_ICON_VARIANT = stringPreferencesKey("app_icon_variant")
 
         val WORK_OUT_GENRES = booleanPreferencesKey("work_out_genres_enabled")
@@ -481,6 +487,7 @@ class SettingsRepository(private val context: Context) {
             romanizedOnlyLyrics = prefs.safeGet(Keys.ROMANIZED_ONLY_LYRICS) ?: false,
             translationLanguageCode = prefs.safeGet(Keys.TRANSLATION_LANG_CODE) ?: "",
             dynamicArtworkTheme = prefs.safeGet(Keys.DYNAMIC_ARTWORK_THEME) ?: true,
+            seasonalEffectsEnabled = prefs.safeGet(Keys.SEASONAL_EFFECTS_ENABLED) ?: true,
 
             highPerformanceMode = prefs.safeGet(Keys.HIGH_PERFORMANCE_MODE) ?: true,
             refreshRateHz = prefs.safeGet(Keys.REFRESH_RATE_HZ) ?: 120,
@@ -500,6 +507,8 @@ class SettingsRepository(private val context: Context) {
             bestPartButton = prefs.safeGet(Keys.BEST_PART_BUTTON) ?: true,
             showStatsForNerds = prefs.safeGet(Keys.SHOW_STATS_FOR_NERDS) ?: true,
             appLoggingEnabled = prefs.safeGet(Keys.APP_LOGGING_ENABLED) ?: true,
+            autoCheckUpdatesEnabled = prefs.safeGet(Keys.AUTO_CHECK_UPDATES) ?: true,
+            skippedUpdateTag = prefs.safeGet(Keys.SKIPPED_UPDATE_TAG),
             appIconVariant = parseEnum(prefs.safeGet(Keys.APP_ICON_VARIANT), AppIconVariant.DEFAULT),
 
             workOutGenresEnabled = prefs.safeGet(Keys.WORK_OUT_GENRES) ?: true,
@@ -658,6 +667,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setRomanizedOnlyLyrics(enabled: Boolean) = setBool(Keys.ROMANIZED_ONLY_LYRICS, enabled)
     suspend fun setTranslationLanguageCode(code: String) = setStr(Keys.TRANSLATION_LANG_CODE, code.trim())
     suspend fun setDynamicArtworkTheme(enabled: Boolean) = setBool(Keys.DYNAMIC_ARTWORK_THEME, enabled)
+    suspend fun setSeasonalEffectsEnabled(enabled: Boolean) = setBool(Keys.SEASONAL_EFFECTS_ENABLED, enabled)
 
     suspend fun setHighPerformanceMode(enabled: Boolean) = setBool(Keys.HIGH_PERFORMANCE_MODE, enabled)
     suspend fun setRefreshRateHz(hz: Int) = setInt(Keys.REFRESH_RATE_HZ, hz)
@@ -795,6 +805,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAutoCacheOfflineLyrics(enabled: Boolean) = setBool(Keys.AUTO_CACHE_OFFLINE_LYRICS, enabled)
     suspend fun setWidgetDynamicTint(enabled: Boolean) = setBool(Keys.WIDGET_DYNAMIC_TINT, enabled)
+    suspend fun setAutoCheckUpdatesEnabled(enabled: Boolean) = setBool(Keys.AUTO_CHECK_UPDATES, enabled)
+
+    suspend fun setSkippedUpdateTag(tag: String?) {
+        context.velvetDataStore.edit { prefs ->
+            if (tag.isNullOrBlank()) prefs.remove(Keys.SKIPPED_UPDATE_TAG)
+            else prefs[Keys.SKIPPED_UPDATE_TAG] = tag.trim()
+        }
+    }
 
     suspend fun saveYouTubeAccount(
         account: String,

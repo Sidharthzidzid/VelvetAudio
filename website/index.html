@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VelvetAudio — Kinetic Liquid Glass Music Studio & Web Player</title>
+  <meta name="description" content="VelvetAudio is a kinetic liquid-glass music experience for Android and the web featuring 4-source motion covers, synced lyrics, dual-deck Automix crossfading, bit-perfect DAC output, and Web Audio soundscapes." />
+  <meta name="theme-color" content="#040407" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='26' fill='%23141118'/%3E%3Crect width='108' height='48' rx='26' fill='%23ffffff' fill-opacity='0.12'/%3E%3Ccircle cx='54' cy='54' r='29' fill='none' stroke='%23F4D3BE' stroke-opacity='0.48' stroke-width='2.6'/%3E%3Cpath d='M34,37h6.5l13.5,27l13.5,-27H74L57.5,71h-7z' fill='%23FFFFFF'/%3E%3Ccircle cx='54' cy='67' r='4.5' fill='%23E8A87C'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="mode-showcase">
+  <!-- Dynamic artwork-driven ambient mesh background -->
+  <div class="ambient-backdrop" aria-hidden="true">
+    <div class="ambient-orb orb-primary" id="orbPrimary"></div>
+    <div class="ambient-orb orb-secondary" id="orbSecondary"></div>
+    <div class="ambient-orb orb-tertiary" id="orbTertiary"></div>
+    <div class="ambient-grain"></div>
+  </div>
+
+  <!-- Floating Liquid Glass Header -->
+  <header class="top-header-wrap">
+    <nav class="glass-pill top-nav" aria-label="Primary navigation">
+      <a href="#overview" class="brand-lockup" data-route="showcase">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 108 108" width="32" height="32">
+            <rect width="108" height="108" rx="26" fill="#141118" />
+            <rect width="108" height="48" fill="#FFFFFF" fill-opacity="0.12" />
+            <circle cx="54" cy="54" r="29" fill="none" stroke="#F4D3BE" stroke-opacity="0.52" stroke-width="2.5" />
+            <path d="M34,37h6.5l13.5,27l13.5,-27H74L57.5,71h-7z" fill="#FFFFFF" />
+            <circle cx="54" cy="67" r="4.5" fill="#E8A87C" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>VelvetAudio</strong>
+          <small>Studio</small>
+        </span>
+      </a>
+
+      <div class="nav-links" id="showcaseNavLinks">
+        <a href="#overview" class="nav-link active" data-scroll-target="overview">Overview</a>
+        <a href="#motion-covers" class="nav-link" data-scroll-target="motion-covers">Motion Covers</a>
+        <a href="#sound-engine" class="nav-link" data-scroll-target="sound-engine">Sound Engine</a>
+        <a href="#download-android" class="nav-link" data-scroll-target="download-android">Android App</a>
+      </div>
+
+      <div class="nav-actions">
+        <button class="glass-chip-btn" id="navSwitchShowcaseBtn" type="button" hidden>
+          <span>Showcase</span>
+        </button>
+        <a href="#download-android" class="glass-chip-btn subtle-btn" id="navApkBtn">
+          <span>Android APK</span>
+        </a>
+        <button class="primary-glass-btn" id="launchPlayerTopBtn" type="button">
+          <span class="btn-dot"></span>
+          <span>Launch Web Player</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ==================== SHOWCASE LANDING VIEW ==================== -->
+  <main id="showcaseView" class="showcase-view">
+    <!-- Hero -->
+    <section id="overview" class="hero-section container">
+      <div class="hero-copy">
+        <div class="glass-badge">
+          <span class="badge-pulse"></span>
+          <span>Kinetic Glass UI · Bit-Perfect Output · Open Web Studio</span>
+        </div>
+        <h1>Sound, suspended in <span class="text-gradient">liquid glass.</span></h1>
+        <p class="hero-lead">
+          VelvetAudio pairs an Apple Music–inspired kinetic glass player with a 4-provider motion cover engine,
+          real-time USB DAC bit-perfect routing, word-synced lyrics, and a browser studio you can play right now.
+        </p>
+
+        <div class="hero-cta-row">
+          <button class="primary-glass-btn large" id="heroLaunchPlayerBtn" type="button">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+              <path d="M8 5.14v14l11-7-11-7z"/>
+            </svg>
+            <span>Open Web Player</span>
+          </button>
+          <a href="#download-android" class="glass-chip-btn large">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16"/>
+            </svg>
+            <span>Download Android APK</span>
+          </a>
+        </div>
+
+        <div class="hero-telemetry-grid">
+          <div class="glass-card stat-card">
+            <strong>4 Providers</strong>
+            <span>Spotify Canvas · Apple · Tidal · Community</span>
+          </div>
+          <div class="glass-card stat-card">
+            <strong>32-bit DAC</strong>
+            <span>USB Direct Driver &amp; AAudio Exclusive</span>
+          </div>
+          <div class="glass-card stat-card">
+            <strong>0–12s Automix</strong>
+            <span>Dual-deck equal-power crossfade</span>
+          </div>
+          <div class="glass-card stat-card">
+            <strong>LRCLIB Sync</strong>
+            <span>Line &amp; word timing + Romanization</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Live Phone Mockup -->
+      <div class="hero-device-stage">
+        <div class="phone-frame glass-panel">
+          <div class="phone-bg-art" id="demoPhoneBg"></div>
+          <div class="phone-scrim"></div>
+
+          <div class="phone-topbar">
+            <span class="phone-icon-circle">⌄</span>
+            <div class="glass-pill phone-mode-dock" role="tablist" aria-label="Phone Preview Mode">
+              <button class="phone-mode-pill active" data-demo-mode="artwork" type="button">Artwork</button>
+              <button class="phone-mode-pill" data-demo-mode="vinyl" type="button">Vinyl</button>
+              <button class="phone-mode-pill" data-demo-mode="lyrics" type="button">Lyrics</button>
+            </div>
+            <span class="phone-icon-circle">•••</span>
+          </div>
+
+          <!-- Center Stage inside Hero Phone -->
+          <div class="phone-center-stage">
+            <div class="demo-panel active" id="demoStageArtwork">
+              <div class="demo-cover-badge-float glass-pill">
+                <span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span>Live Canvas Loop Active · 30 FPS</span>
+              </div>
+            </div>
+
+            <div class="demo-panel" id="demoStageVinyl">
+              <div class="demo-vinyl-disc" id="demoVinylDisc">
+                <div class="demo-vinyl-grooves"></div>
+                <div class="demo-vinyl-label" id="demoVinylLabel"></div>
+                <div class="demo-vinyl-spindle"></div>
+              </div>
+              <div class="demo-tonearm"></div>
+            </div>
+
+            <div class="demo-panel" id="demoStageLyrics">
+              <div class="demo-lyrics-card glass-card">
+                <p class="lyric-muted">Midnight neon over velvet chrome</p>
+                <p class="lyric-active">Every frequency finds its resonance</p>
+                <p class="lyric-muted">Glass refracts the beat beneath the stars</p>
+                <span class="lyric-tag">Phonetic Romanization Ready</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Telemetry + Controls inside Hero Phone -->
+          <div class="phone-bottom">
+            <div class="telemetry-row">
+              <span class="glass-mini-pill">Lossless · Opus</span>
+              <span class="glass-mini-pill">USB DAC · Direct</span>
+              <span class="glass-mini-pill">⏭ Best Part</span>
+            </div>
+            <div class="phone-track-row">
+              <div>
+                <h3 id="demoTrackTitle">Velvet Horizon</h3>
+                <p id="demoTrackArtist">VelvetAudio Session · 48 kHz</p>
+              </div>
+              <button class="heart-pill active" id="demoLikeBtn" type="button" aria-label="Favorite demo track">♥</button>
+            </div>
+            <div class="phone-progress">
+              <div class="phone-progress-fill" id="demoProgressFill"></div>
+            </div>
+            <div class="phone-controls-row">
+              <span>⇄</span>
+              <span>⏮</span>
+              <button class="phone-play-fab" id="demoPlayToggle" type="button" aria-label="Toggle demo animation">❚❚</button>
+              <span>⏭</span>
+              <span>↻</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4-Source Motion Covers Section -->
+    <section id="motion-covers" class="section container">
+      <div class="section-heading">
+        <span class="section-kicker">Visual Immersion</span>
+        <h2>Full-bleed looping art from four motion engines.</h2>
+        <p>Every response is validated against normalized titles and artist credits before hitting screen — no blurry static Art-Track posters posing as motion covers.</p>
+      </div>
+
+      <div class="bento-grid four-cols">
+        <article class="glass-card feature-card">
+          <div class="feature-icon amber">◉</div>
+          <h3>Spotify Canvas</h3>
+          <p>WebView session harvesting + Pathfinder v2 GraphQL <code>canvas</code> query with dynamic JS hash discovery and protobuf fallback for 9:16 vertical `.cnvs.mp4` loops.</p>
+          <span class="card-foot">Prioritize or disable anytime</span>
+        </article>
+
+        <article class="glass-card feature-card">
+          <div class="feature-icon rose">◈</div>
+          <h3>Apple Motion Art</h3>
+          <p>Catalog API integration with score-based release verification extracting both square <code>1:1</code> and full-screen <code>3:4</code> portrait HLS streams.</p>
+          <span class="card-foot">Multi-rendition fallback</span>
+        </article>
+
+        <article class="glass-card feature-card">
+          <div class="feature-icon sky">◆</div>
+          <h3>Tidal Video Cover</h3>
+          <p>High-definition <code>1280×1280</code> square album animations resolved when tracks publish animated covers cleanly across collaborator credits.</p>
+          <span class="card-foot">Crisp lossless sleeve framing</span>
+        </article>
+
+        <article class="glass-card feature-card">
+          <div class="feature-icon mint">✦</div>
+          <h3>Community Index</h3>
+          <p>Manifest-backed curated canvas index filling in back-catalogue favorites cached cleanly in an on-device 150 MB Media3 disk pool.</p>
+          <span class="card-foot">Audio track disabled · Zero focus duck</span>
+        </article>
+      </div>
+    </section>
+
+    <!-- Sound Studio & Audio Pipeline -->
+    <section id="sound-engine" class="section container">
+      <div class="section-heading">
+        <span class="section-kicker">Audiophile Signal Path</span>
+        <h2>Studio DSP on Android &amp; right in your browser.</h2>
+        <p>Built cleanly around dual-deck playback, hardware output awareness, and zero-resampling signal transparency.</p>
+      </div>
+
+      <div class="bento-grid two-cols">
+        <article class="glass-card studio-showcase-card">
+          <div class="studio-card-head">
+            <h3>Android Audio Architecture</h3>
+            <span class="glass-mini-pill">Media3 + AAudio</span>
+          </div>
+          <ul class="spec-list">
+            <li><span>Output Modes</span><strong>USB DAC Direct · AAudio Exclusive · Android 14+ Bit-Perfect</strong></li>
+            <li><span>Transition Engine</span><strong>Gapless standby pre-buffer + 0–12s Automix Crossfade</strong></li>
+            <li><span>Velvet Sound Studio</span><strong>0.5×–2.0× Speed, 0.5×–1.6× Pitch, PresetReverb Rooms</strong></li>
+            <li><span>5-Band Parametric EQ</span><strong>7 studio presets (60 Hz to 14 kHz) + Bass &amp; Spatializer</strong></li>
+            <li><span>Ambient Soundscape</span><strong>Midnight Rain · Vinyl Crackle · Deep Drift · Velvet Lounge</strong></li>
+            <li><span>Lyrics &amp; Translation</span><strong>LRCLIB synced timing, multi-script Romanization &amp; quote cards</strong></li>
+          </ul>
+        </article>
+
+        <article class="glass-card studio-showcase-card accent-panel">
+          <div class="studio-card-head">
+            <h3>Included Static Web Studio</h3>
+            <span class="glass-mini-pill">Try Live Now</span>
+          </div>
+          <p class="studio-desc">
+            Open the built-in browser player to search and stream online music via open Audius &amp; catalog feeds, drag-and-drop your local FLAC/MP3/WAV library, sculpt sound live with our Web Audio Equalizer &amp; Ambient Synthesizer, and watch LRCLIB synced lyrics roll in real time.
+          </p>
+          <div class="pill-cloud">
+            <span class="glass-mini-pill">Live Online Streaming</span>
+            <span class="glass-mini-pill">Local FLAC / MP3 Drop</span>
+            <span class="glass-mini-pill">LRCLIB Synced Lyrics</span>
+            <span class="glass-mini-pill">5-Band Web Audio EQ</span>
+            <span class="glass-mini-pill">Spatial Reverb Convolver</span>
+            <span class="glass-mini-pill">Procedural Ambient Mixer</span>
+          </div>
+          <div class="studio-cta-wrap">
+            <button class="primary-glass-btn" id="studioLaunchPlayerBtn" type="button">
+              <span>Try the Web Player Now →</span>
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Download & Setup -->
+    <section id="download-android" class="section container">
+      <div class="glass-panel download-banner">
+        <div class="download-copy">
+          <span class="section-kicker">Android 8.0+ · Material 3 + Liquid Glass</span>
+          <h2>Take VelvetAudio everywhere.</h2>
+          <p>
+            Install the Android Studio build for YouTube Music sync, Spotify playlist importing, bit-perfect USB DAC output,
+            and background 4-source motion covers — or run this static web studio straight from any browser.
+          </p>
+          <div class="download-actions">
+            <a href="../app/build/outputs/apk/debug/app-debug.apk" download="VelvetAudio-debug.apk" class="primary-glass-btn large" id="downloadApkBtn">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16"/>
+              </svg>
+              <span>Download Debug APK</span>
+            </a>
+            <button class="glass-chip-btn large" id="openBuildGuideBtn" type="button">
+              <span>Build &amp; Hosting Guide</span>
+            </button>
+          </div>
+          <p class="download-note" id="apkStatusNote">
+            When served locally from this repo, downloads <code>app/build/outputs/apk/debug/app-debug.apk</code>. On static CDNs without the APK binary, build via Gradle or attach a release artifact URL.
+          </p>
+        </div>
+
+        <div class="glass-card code-card" id="buildGuideCard">
+          <div class="code-card-head">
+            <span>Quick Build &amp; Static Deploy</span>
+            <span class="glass-mini-pill">Zero Node Required</span>
+          </div>
+          <pre><code># Build Android APK
+.\gradlew.bat testDebugUnitTest assembleDebug
+
+# Install via USB Debugging
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+
+# Deploy Static Website (website/)
+# Upload website/ to Vercel, Netlify, or GitHub Pages</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer container">
+      <div class="footer-inner">
+        <div class="brand-lockup small">
+          <span class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 108 108" width="24" height="24">
+              <rect width="108" height="108" rx="26" fill="#141118" />
+              <circle cx="54" cy="54" r="29" fill="none" stroke="#F4D3BE" stroke-opacity="0.52" stroke-width="2.5" />
+              <path d="M34,37h6.5l13.5,27l13.5,-27H74L57.5,71h-7z" fill="#FFFFFF" />
+              <circle cx="54" cy="67" r="4.5" fill="#E8A87C" />
+            </svg>
+          </span>
+          <span>VelvetAudio — Kinetic Liquid Glass Audio Studio</span>
+        </div>
+        <div class="footer-links">
+          <button class="text-link-btn" id="footerOpenPlayerBtn" type="button">Web Player</button>
+          <a href="#motion-covers">Motion Covers</a>
+          <a href="#sound-engine">DSP Engine</a>
+          <a href="#download-android">Android APK</a>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- ==================== PLAYABLE WEB PLAYER VIEW ==================== -->
+  <section id="webPlayerView" class="web-player-view" hidden>
+    <div class="player-shell container">
+      <!-- Top Search & Utility Bar -->
+      <div class="player-topbar glass-panel">
+        <div class="search-input-wrap">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>
+          </svg>
+          <input
+            type="search"
+            id="playerSearchInput"
+            placeholder="Search songs, artists, Audius full tracks or catalog previews..."
+            autocomplete="off"
+          />
+          <button class="glass-mini-pill" id="playerSearchClearBtn" type="button" hidden>Clear</button>
+        </div>
+
+        <div class="topbar-pills">
+          <label class="glass-chip-btn upload-label" title="Load local FLAC, MP3, WAV, M4A, or OGG files">
+            <input type="file" id="localAudioInput" accept="audio/*,.mp4,.webm,.mov" multiple hidden />
+            <span>+ Local Audio</span>
+          </label>
+          <button class="glass-chip-btn" id="openSpotifyImportModalBtn" type="button">
+            <span>Import Playlist</span>
+          </button>
+          <button class="glass-chip-btn" id="openStudioModalBtn" type="button">
+            <span>Sound Studio</span>
+          </button>
+          <button class="glass-chip-btn" id="openQueueDrawerBtn" type="button">
+            <span>Queue (<span id="queueCountBadge">0</span>)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Sub-View Switcher (Home / Explore / Library / Search Results) -->
+      <div class="player-tabs-row">
+        <div class="glass-pill player-tab-capsule" role="tablist">
+          <button class="player-tab active" data-player-tab="listen" type="button">Listen</button>
+          <button class="player-tab" data-player-tab="search" type="button">Search</button>
+          <button class="player-tab" data-player-tab="library" type="button">Library</button>
+        </div>
+
+        <div class="source-filter-row" id="sourceFilterRow">
+          <button class="filter-chip active" data-source-filter="all" type="button">All Sources</button>
+          <button class="filter-chip" data-source-filter="audius" type="button">Full Streams</button>
+          <button class="filter-chip" data-source-filter="itunes" type="button">Catalog Previews</button>
+          <button class="filter-chip" data-source-filter="local" type="button">Local Hi-Res</button>
+        </div>
+      </div>
+
+      <!-- Tab Content Area -->
+      <div class="player-main-grid">
+        <div class="player-feed-col" id="playerFeedCol">
+          <!-- Listen Home Tab -->
+          <div class="tab-pane active" id="tabListen">
+            <div class="drop-zone glass-card" id="dropZoneBanner">
+              <div>
+                <strong>Drop local lossless audio or click any track below</strong>
+                <p>Audius tracks stream in full length; catalog tracks play AAC previews with real metadata &amp; synced lyrics.</p>
+              </div>
+              <button class="glass-mini-pill" id="refreshTrendingBtn" type="button">↻ Refresh Feed</button>
+            </div>
+
+            <div class="shelf-header">
+              <h2>Featured &amp; Trending Full Streams</h2>
+              <span class="shelf-meta" id="audiusStatusBadge">Loading discovery feed...</span>
+            </div>
+            <div class="hero-tracks-carousel" id="featuredTracksShelf"></div>
+
+            <div class="shelf-header">
+              <h2>Curated Mix &amp; Quick Picks</h2>
+              <span class="shelf-meta">Tap to play · Instant Up Next</span>
+            </div>
+            <div class="track-grid" id="quickPicksGrid"></div>
+          </div>
+
+          <!-- Search Results Tab -->
+          <div class="tab-pane" id="tabSearch">
+            <div class="shelf-header">
+              <h2 id="searchResultsTitle">Search Global Music &amp; Full Streams</h2>
+              <span class="shelf-meta" id="searchStatusMeta">Type a song, artist, or mood above</span>
+            </div>
+            <div class="quick-query-chips" id="quickSearchSuggestions">
+              <button class="glass-mini-pill" data-quick-query="Sid Sriram" type="button">Sid Sriram</button>
+              <button class="glass-mini-pill" data-quick-query="Arijit Singh" type="button">Arijit Singh</button>
+              <button class="glass-mini-pill" data-quick-query="Synthwave" type="button">Synthwave</button>
+              <button class="glass-mini-pill" data-quick-query="Lofi Chill" type="button">Lofi Chill</button>
+              <button class="glass-mini-pill" data-quick-query="Ed Sheeran" type="button">Ed Sheeran</button>
+              <button class="glass-mini-pill" data-quick-query="The Weeknd" type="button">The Weeknd</button>
+            </div>
+            <div class="track-list" id="searchResultsList"></div>
+          </div>
+
+          <!-- Library Tab -->
+          <div class="tab-pane" id="tabLibrary">
+            <div class="library-stats-row">
+              <div class="glass-card mini-stat">
+                <strong id="libLikedCount">0</strong>
+                <span>Liked Songs</span>
+              </div>
+              <div class="glass-card mini-stat">
+                <strong id="libLocalCount">0</strong>
+                <span>Local Hi-Res Files</span>
+              </div>
+              <div class="glass-card mini-stat">
+                <strong id="libRecentCount">0</strong>
+                <span>Recent Plays</span>
+              </div>
+            </div>
+
+            <div class="shelf-header">
+              <h2>Liked &amp; Local Library</h2>
+              <button class="glass-mini-pill" id="clearHistoryBtn" type="button">Clear Recents</button>
+            </div>
+            <div class="track-list" id="libraryTracksList"></div>
+          </div>
+        </div>
+
+        <!-- Desktop Persistent Side Now Playing Stage (also expands fullscreen on click / mobile) -->
+        <aside class="now-playing-card glass-panel" id="nowPlayingPanel" aria-label="Now Playing Stage">
+          <div class="np-video-backdrop">
+            <img id="npBackdropImg" alt="" />
+            <video id="npMotionVideo" muted loop playsinline autoplay hidden></video>
+            <div class="np-scrim"></div>
+          </div>
+
+          <div class="np-content">
+            <div class="np-header">
+              <button class="glass-icon-btn" id="collapseNpBtn" type="button" title="Minimize player" hidden>⌄</button>
+              <div class="glass-pill np-mode-dock" role="tablist" aria-label="Player stage mode">
+                <button class="np-mode-btn active" data-np-mode="artwork" type="button">Artwork</button>
+                <button class="np-mode-btn" data-np-mode="vinyl" type="button">Vinyl</button>
+                <button class="np-mode-btn" data-np-mode="lyrics" type="button">Lyrics</button>
+              </div>
+              <button class="glass-icon-btn" id="expandNpBtn" type="button" title="Toggle Full-Screen Player">⤢</button>
+            </div>
+
+            <!-- Visual Stage -->
+            <div class="np-stage">
+              <div class="np-stage-pane active" id="npPaneArtwork">
+                <div class="np-art-frame" id="npArtFrame">
+                  <img id="npCoverArt" alt="Current cover art" />
+                  <span class="motion-live-tag glass-mini-pill" id="npMotionBadge" hidden>✦ Motion Loop</span>
+                </div>
+              </div>
+
+              <div class="np-stage-pane" id="npPaneVinyl">
+                <div class="vinyl-stage">
+                  <div class="vinyl-platter" id="npVinylPlatter">
+                    <div class="vinyl-grooves"></div>
+                    <img id="npVinylCenterArt" class="vinyl-center-art" alt="" />
+                    <div class="vinyl-hole"></div>
+                  </div>
+                  <div class="vinyl-arm" id="npVinylArm"></div>
+                </div>
+              </div>
+
+              <div class="np-stage-pane" id="npPaneLyrics">
+                <div class="lyrics-toolbar">
+                  <span id="lyricsSourceBadge">LRCLIB Sync</span>
+                  <div class="lyrics-toolbar-actions">
+                    <button class="glass-mini-pill" id="romanizeLyricsBtn" type="button">Romanize</button>
+                    <button class="glass-mini-pill" id="reloadLyricsBtn" type="button">↻</button>
+                  </div>
+                </div>
+                <div class="lyrics-scroll" id="lyricsScrollContainer">
+                  <p class="lyrics-empty">Select a track to fetch live synchronized lyrics from LRCLIB.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Inline Lyric Teaser + Telemetry -->
+            <div class="np-telemetry-pills">
+              <span class="glass-mini-pill" id="npQualityPill">Ready</span>
+              <span class="glass-mini-pill" id="npSignalPathPill">Web Audio Engine</span>
+              <button class="glass-mini-pill" id="bestPartBtn" type="button" title="Jump to chorus / 32% mark">⏭ Best Part</button>
+            </div>
+            <p class="np-inline-lyric" id="npInlineLyric"></p>
+
+            <!-- Track Metadata + Like -->
+            <div class="np-meta-row">
+              <div class="np-meta-text">
+                <h2 id="npTitle">Select a Track</h2>
+                <button class="np-artist-btn" id="npArtistBtn" type="button">Search Audius or drop FLAC/MP3</button>
+              </div>
+              <button class="heart-pill" id="npLikeBtn" type="button" aria-label="Like track">♡</button>
+            </div>
+
+            <!-- Scrubbable Progress Bar -->
+            <div class="np-seek-wrap">
+              <input type="range" id="seekSlider" min="0" max="1000" value="0" aria-label="Seek track position" />
+              <div class="np-time-row">
+                <span id="npCurrentTime">0:00</span>
+                <span id="npStatusText">Idle</span>
+                <span id="npTotalTime">0:00</span>
+              </div>
+            </div>
+
+            <!-- Main Transport -->
+            <div class="np-transport-row">
+              <button class="transport-btn" id="shuffleBtn" type="button" title="Shuffle">⇄</button>
+              <button class="transport-btn" id="prevBtn" type="button" title="Previous">⏮</button>
+              <button class="play-fab" id="playPauseBtn" type="button" title="Play or Pause">▶</button>
+              <button class="transport-btn" id="nextBtn" type="button" title="Next">⏭</button>
+              <button class="transport-btn" id="repeatBtn" type="button" title="Repeat">↻</button>
+            </div>
+
+            <!-- Volume & Quick Studio Icons -->
+            <div class="np-volume-row">
+              <span>🔈</span>
+              <input type="range" id="volumeSlider" min="0" max="1" step="0.01" value="0.88" aria-label="Master Volume" />
+              <span>🔊</span>
+            </div>
+
+            <div class="np-footer-tools">
+              <button class="tool-icon-btn" id="quickLyricsToggleBtn" type="button" title="Lyrics View">❝ Lyrics</button>
+              <button class="tool-icon-btn" id="quickCrossfadeBtn" type="button" title="Mix Now to next song">✦ Mix Now</button>
+              <button class="tool-icon-btn" id="quickStudioBtn" type="button" title="EQ & Studio">🎚 Studio</button>
+              <button class="tool-icon-btn" id="quickQueueBtn" type="button" title="Open Queue">☰ Queue</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- Bottom Mobile / Floating MiniPlayer Bar -->
+    <div class="mini-player-dock" id="miniPlayerDock" hidden>
+      <div class="glass-pill mini-player-capsule">
+        <div class="mini-progress-line" id="miniProgressLine"></div>
+        <div class="mini-track-hit" id="miniTrackExpandArea">
+          <img id="miniArtwork" alt="" />
+          <div class="mini-meta">
+            <strong id="miniTitle">No Track</strong>
+            <span id="miniArtist">VelvetAudio</span>
+          </div>
+        </div>
+        <div class="mini-controls">
+          <button class="glass-icon-btn" id="miniPlayPauseBtn" type="button" aria-label="Play or Pause">▶</button>
+          <button class="glass-icon-btn" id="miniNextBtn" type="button" aria-label="Next track">⏭</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SOUND STUDIO & EQ MODAL ==================== -->
+  <div class="modal-backdrop" id="studioModal" hidden>
+    <div class="glass-panel modal-sheet" role="dialog" aria-modal="true" aria-labelledby="studioModalTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="studioModalTitle">Velvet Sound Studio</h2>
+          <p id="dspRoutingStatus" class="modal-subtitle">Web Audio Engine</p>
+        </div>
+        <button class="glass-icon-btn" data-close-modal="studioModal" type="button">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Mood Presets -->
+        <div class="studio-block">
+          <div class="block-label-row">
+            <strong>Sound Studio Mood</strong>
+            <span id="studioSpeedLabel">1.00×</span>
+          </div>
+          <div class="mood-chips-row" id="moodPresetsRow"></div>
+          <div class="range-grid">
+            <label>
+              <span>Speed (<em id="speedValText">1.00×</em>)</span>
+              <input type="range" id="speedSlider" min="0.5" max="2.0" step="0.01" value="1.0" />
+            </label>
+            <label>
+              <span>Crossfade (<em id="crossfadeValText">4s</em>)</span>
+              <input type="range" id="crossfadeSlider" min="0" max="12" step="1" value="4" />
+            </label>
+          </div>
+        </div>
+
+        <!-- 5-Band EQ -->
+        <div class="studio-block">
+          <div class="block-label-row">
+            <strong>5-Band Equalizer &amp; Spatial Reverb</strong>
+            <label class="toggle-inline">
+              <input type="checkbox" id="eqToggleSwitch" checked />
+              <span>Enable DSP</span>
+            </label>
+          </div>
+          <div class="eq-presets-row" id="eqPresetsRow"></div>
+          <div class="eq-sliders-grid" id="eqBandsGrid"></div>
+          <div class="reverb-row" id="reverbPresetsRow"></div>
+        </div>
+
+        <!-- Procedural Ambient Soundscapes -->
+        <div class="studio-block">
+          <div class="block-label-row">
+            <strong>Offline Ambient Soundscape Mixer</strong>
+            <label class="toggle-inline">
+              <input type="checkbox" id="ambientToggleSwitch" />
+              <span>Layer Ambient Audio</span>
+            </label>
+          </div>
+          <div class="ambient-grid" id="ambientLayersGrid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== QUEUE DRAWER MODAL ==================== -->
+  <div class="modal-backdrop" id="queueModal" hidden>
+    <div class="glass-panel modal-sheet" role="dialog" aria-modal="true" aria-labelledby="queueModalTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="queueModalTitle">Up Next Queue</h2>
+          <p class="modal-subtitle">Dual-deck preloading &amp; Automix transitions</p>
+        </div>
+        <button class="glass-icon-btn" data-close-modal="queueModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="track-list" id="queueListContainer"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PLAYLIST IMPORT MODAL ==================== -->
+  <div class="modal-backdrop" id="importModal" hidden>
+    <div class="glass-panel modal-sheet small-sheet" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="importModalTitle">Import Playlist or Paste Track List</h2>
+          <p class="modal-subtitle">Paste song titles (one per line) or a Spotify playlist URL to resolve playable matches</p>
+        </div>
+        <button class="glass-icon-btn" data-close-modal="importModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <textarea
+          id="playlistImportTextarea"
+          rows="6"
+          placeholder="Example:&#10;Asalayavale - Jakes Bejoy, Sid Sriram&#10;Shape of You - Ed Sheeran&#10;https://open.spotify.com/playlist/..."
+        ></textarea>
+        <div class="import-actions">
+          <span id="importStatusMessage" class="modal-subtitle"></span>
+          <button class="primary-glass-btn" id="runPlaylistImportBtn" type="button">Match &amp; Enqueue Tracks</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-pill glass-pill" id="toastBanner" hidden></div>
+
+  <script defer src="js/data.js"></script>
+  <script defer src="js/audio-engine.js"></script>
+  <script defer src="js/music-api.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

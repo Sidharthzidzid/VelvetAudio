@@ -42,12 +42,14 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.velvetaudio.player.MainActivity
+import com.velvetaudio.player.data.remote.youtube.InnertubeClient
 import com.velvetaudio.player.domain.model.DiscoveryItemType
 import com.velvetaudio.player.domain.model.PlayerViewMode
 import com.velvetaudio.player.domain.model.SearchFilter
 import com.velvetaudio.player.domain.model.Track
 import com.velvetaudio.player.ui.components.AmbientMixerBottomSheet
 import com.velvetaudio.player.ui.components.AnimatedArtworkBackdrop
+import com.velvetaudio.player.ui.components.AppUpdateDialog
 import com.velvetaudio.player.ui.components.AudioPipelineSheet
 import com.velvetaudio.player.ui.components.BottomNavTab
 import com.velvetaudio.player.ui.components.ConnectedAccountsSheet
@@ -66,6 +68,9 @@ import com.velvetaudio.player.ui.components.LocalReduceBlur
 import com.velvetaudio.player.ui.components.LocalSquareVideoThumbs
 import com.velvetaudio.player.ui.components.LyricCardShareSheet
 import com.velvetaudio.player.ui.components.QueueBottomSheet
+import com.velvetaudio.player.ui.components.SeasonalEffectsOverlay
+import com.velvetaudio.player.ui.components.SeasonalParticleStyle
+import com.velvetaudio.player.ui.components.SeasonalSessionManager
 import com.velvetaudio.player.ui.components.SettingsSheetCallbacks
 import com.velvetaudio.player.ui.components.SoundStudioBottomSheet
 import com.velvetaudio.player.ui.components.SpotifyImportSheet
@@ -108,6 +113,7 @@ fun VelvetApp(
     val artworkPalette by viewModel.artworkPalette.collectAsState()
     val playerState by viewModel.playerState.collectAsState()
     val settings by viewModel.settings.collectAsState()
+    val availableUpdate by viewModel.availableUpdate.collectAsState()
 
     var showNowPlaying by remember { mutableStateOf(false) }
     var activeTrackForMenu by remember { mutableStateOf<Track?>(null) }
@@ -248,6 +254,7 @@ fun VelvetApp(
                 onContentLanguageSelect = viewModel::setContentLanguage,
                 onDynamicThemeToggle = viewModel::setDynamicArtworkTheme,
                 onLiquidGlassToggle = viewModel::setLiquidGlassEnabled,
+                onSeasonalEffectsToggle = viewModel::setSeasonalEffectsEnabled,
                 onPrefetchNextToggle = viewModel::setPrefetchNextTrack,
                 onLowPowerBackdropToggle = viewModel::setLowPowerBackdrop,
                 onMinLocalDurationSelect = viewModel::setMinLocalDurationSeconds,
@@ -264,6 +271,8 @@ fun VelvetApp(
                 onSetSleepTimer = viewModel::setSleepTimer
             )
         }
+
+        val seasonalVibe = remember { SeasonalSessionManager.currentSeasonalVibe() }
 
         CompositionLocalProvider(
             LocalHazeState provides hazeState,
@@ -294,6 +303,12 @@ fun VelvetApp(
                         animateMotion = false
                     )
 
+                    SeasonalEffectsOverlay(
+                        vibe = seasonalVibe,
+                        enabled = settings.seasonalEffectsEnabled && !showNowPlaying,
+                        reduceAnimation = settings.reduceAnimation
+                    )
+
                     NavHost(
                         navController = navController,
                         startDestination = BottomNavTab.HOME.route,
@@ -301,9 +316,14 @@ fun VelvetApp(
                     ) {
                         composable(BottomNavTab.HOME.route) {
                             val homeState by viewModel.homeState.collectAsState()
+                            val exploreState by viewModel.exploreState.collectAsState()
                             val recentlyPlayed by viewModel.recentlyPlayed.collectAsState()
+                            val homeMoods = remember(exploreState.moods) {
+                                exploreState.moods.ifEmpty { InnertubeClient.curatedMoodChipsFallback() }
+                            }
                             HomeScreen(
                                 homeState = homeState,
+                                moods = homeMoods,
                                 settings = settings,
                                 recentlyPlayed = recentlyPlayed,
                                 currentTrackId = playerState.currentTrack?.id,
@@ -351,8 +371,10 @@ fun VelvetApp(
 
                         composable(BottomNavTab.INSIGHTS.route) {
                             val insightsSummary by viewModel.insightsSummary.collectAsState()
+                            val hiddenGems by viewModel.hiddenGems.collectAsState()
                             InsightsScreen(
                                 insights = insightsSummary,
+                                hiddenGems = hiddenGems,
                                 currentTrackId = playerState.currentTrack?.id,
                                 onPlayQueue = viewModel::playQueue,
                                 onTrackMoreClick = { track ->
@@ -443,6 +465,8 @@ fun VelvetApp(
                             val storageStats by viewModel.storageStats.collectAsState()
                             val sleepTimerState by viewModel.sleepTimerState.collectAsState()
                             val backupStatus by viewModel.backupStatus.collectAsState()
+                            val isCheckingForUpdate by viewModel.isCheckingForUpdate.collectAsState()
+                            val updateCheckStatus by viewModel.updateCheckStatus.collectAsState()
                             LaunchedEffect(Unit) {
                                 viewModel.refreshStorageStats()
                                 viewModel.refreshAudioPipeline()
@@ -455,6 +479,8 @@ fun VelvetApp(
                                 storageStats = storageStats,
                                 sleepTimerState = sleepTimerState,
                                 backupStatus = backupStatus,
+                                isCheckingUpdate = isCheckingForUpdate,
+                                updateCheckStatus = updateCheckStatus,
                                 sheetCallbacks = settingsCallbacks,
                                 onBack = { navController.popBackStack() },
                                 onOpenAccounts = { showAccountsSheet = true },
@@ -470,7 +496,8 @@ fun VelvetApp(
                                     navController.navigate(page.route)
                                 },
                                 onDirectSourceToggle = viewModel::setDirectSourceStream,
-                                onSpatialAtmosToggle = viewModel::setSpatialAtmosEnabled
+                                onSpatialAtmosToggle = viewModel::setSpatialAtmosEnabled,
+                                onCheckUpdates = { viewModel.checkForUpdates(manual = true) }
                             )
                         }
 
@@ -624,6 +651,8 @@ fun VelvetApp(
                         hazeState = hazeState,
                         isCompact = isDockCompact,
                         reduceAnimation = settings.reduceAnimation,
+                        snowEnabled = settings.seasonalEffectsEnabled &&
+                            seasonalVibe.style == SeasonalParticleStyle.SNOW,
                         onOpenNowPlaying = { showNowPlaying = true },
                         onPlayPause = viewModel::togglePlayPause,
                         onSkipNext = viewModel::skipToNext,
@@ -968,8 +997,17 @@ fun VelvetApp(
 
             if (showRewindDialog) {
                 val insightsSummary by viewModel.insightsSummary.collectAsState()
+                val hiddenGems by viewModel.hiddenGems.collectAsState()
+                val rewindAudioState by viewModel.rewindAudioState.collectAsState()
                 VelvetRewindStoryDialog(
                     insights = insightsSummary,
+                    hiddenGems = hiddenGems,
+                    audioState = rewindAudioState,
+                    onOpen = viewModel::onRewindStoryOpened,
+                    onClose = viewModel::onRewindStoryClosed,
+                    onSlideChanged = viewModel::onRewindSlideSelected,
+                    onHoldPausedChanged = viewModel::setRewindStoryHoldPaused,
+                    onToggleMute = viewModel::toggleRewindStoryMute,
                     onDismiss = { showRewindDialog = false },
                     onSaveTopMix = viewModel::saveRewindTopMixAsPlaylist
                 )
@@ -1004,6 +1042,17 @@ fun VelvetApp(
                     onOpenImportedPlaylist = { playlistId ->
                         navController.navigate("playlist/$playlistId")
                     }
+                )
+            }
+
+            availableUpdate?.let { release ->
+                val downloadState by viewModel.updateDownloadState.collectAsState()
+                AppUpdateDialog(
+                    release = release,
+                    downloadState = downloadState,
+                    onDownloadAndInstall = { viewModel.downloadAndInstallUpdate(release) },
+                    onSkipVersion = { viewModel.skipUpdateVersion(release.tagName) },
+                    onDismiss = viewModel::dismissUpdateDialog
                 )
             }
         }

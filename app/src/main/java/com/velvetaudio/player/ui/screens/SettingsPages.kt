@@ -39,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Assessment
@@ -117,6 +118,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.velvetaudio.player.BuildConfig
 import com.velvetaudio.player.util.AppLogger
 import com.velvetaudio.player.data.local.prefs.AppIconVariant
 import com.velvetaudio.player.data.local.prefs.AppThemeMode
@@ -130,6 +132,7 @@ import com.velvetaudio.player.player.AudioPipelineSnapshot
 import com.velvetaudio.player.ui.MainViewModel
 import com.velvetaudio.player.ui.components.ArtworkThumbnail
 import com.velvetaudio.player.ui.components.LiquidGlassSurface
+import com.velvetaudio.player.ui.components.SeasonalSessionManager
 import com.velvetaudio.player.ui.components.StorageStats
 import com.velvetaudio.player.ui.theme.LocalArtworkPalette
 import android.app.Activity
@@ -558,6 +561,15 @@ fun SettingsDetailPageHost(
                             subtitle = "Real light-bending glass on floating navigation and player controls",
                             checked = settings.liquidGlassEnabled,
                             onCheckedChange = viewModel::setLiquidGlassEnabled
+                        )
+                        SettingsDivider()
+                        val activeSeasonalVibe = remember { SeasonalSessionManager.currentSeasonalVibe() }
+                        SettingsSwitchRow(
+                            icon = Icons.Rounded.AcUnit,
+                            title = "Seasonal effects",
+                            subtitle = "Festive particles & seasonal mixes across Home (Active: ${activeSeasonalVibe.effectLabel})",
+                            checked = settings.seasonalEffectsEnabled,
+                            onCheckedChange = viewModel::setSeasonalEffectsEnabled
                         )
                         SettingsDivider()
                         SettingsSwitchRow(
@@ -1124,7 +1136,28 @@ fun SettingsDetailPageHost(
         SettingsPageRoute.MISCELLANEOUS -> {
             var showLogViewer by remember { mutableStateOf(false) }
             var logBytes by remember { mutableStateOf(AppLogger.getTotalLogBytes()) }
+            val isCheckingForUpdate by viewModel.isCheckingForUpdate.collectAsState()
+            val updateCheckStatus by viewModel.updateCheckStatus.collectAsState()
             SettingsPageScaffold(title = "Miscellaneous", modifier = modifier) {
+                item {
+                    GlassSettingsCard {
+                        SettingsSwitchRow(
+                            icon = Icons.Rounded.Sync,
+                            title = "Auto-check GitHub updates",
+                            subtitle = "Checks for new VelvetAudio releases when opening the app",
+                            checked = settings.autoCheckUpdatesEnabled,
+                            onCheckedChange = viewModel::setAutoCheckUpdatesEnabled
+                        )
+                        SettingsDivider()
+                        SettingsChevronRow(
+                            icon = Icons.Rounded.Download,
+                            title = if (isCheckingForUpdate) "Checking GitHub releases..." else "Check for updates",
+                            subtitle = updateCheckStatus ?: "Current version v${BuildConfig.VERSION_NAME}",
+                            trailingLabel = "v${BuildConfig.VERSION_NAME}",
+                            onClick = { viewModel.checkForUpdates(manual = true) }
+                        )
+                    }
+                }
                 item {
                     GlassSettingsCard {
                         SettingsSwitchRow(

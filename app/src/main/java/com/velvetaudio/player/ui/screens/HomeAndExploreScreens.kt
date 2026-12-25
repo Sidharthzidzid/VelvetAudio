@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Link
@@ -50,9 +51,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velvetaudio.player.data.local.prefs.UserSettings
+import com.velvetaudio.player.data.remote.youtube.InnertubeClient
 import com.velvetaudio.player.domain.model.DiscoveryItem
 import com.velvetaudio.player.domain.model.DiscoveryItemType
 import com.velvetaudio.player.domain.model.HomeSection
+import com.velvetaudio.player.domain.model.MoodChip
 import com.velvetaudio.player.domain.model.Track
 import com.velvetaudio.player.ui.ExploreUiState
 import com.velvetaudio.player.ui.HomeUiState
@@ -62,6 +65,7 @@ import com.velvetaudio.player.ui.components.FrostedCardSurface
 import com.velvetaudio.player.ui.components.HomeGhostSkeleton
 import com.velvetaudio.player.ui.components.ExploreGhostSkeleton
 import com.velvetaudio.player.ui.components.HeroFeaturedCard
+import com.velvetaudio.player.ui.components.SeasonalSessionManager
 import com.velvetaudio.player.ui.components.TrackRowItem
 import com.velvetaudio.player.ui.components.isCompactLandscapeScreen
 import com.velvetaudio.player.ui.components.isLandscapeScreen
@@ -72,6 +76,7 @@ import java.util.Calendar
 @Composable
 fun HomeScreen(
     homeState: HomeUiState,
+    moods: List<MoodChip> = emptyList(),
     settings: UserSettings,
     recentlyPlayed: List<Track>,
     currentTrackId: String?,
@@ -91,13 +96,11 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalArtworkPalette.current
-    val greeting = remember {
-        when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-            in 5..11 -> "Morning Mix"
-            in 12..16 -> "Afternoon Spin"
-            in 17..21 -> "Evening Session"
-            else -> "Velvet Night"
-        }
+    val sessionInfo = remember(settings.seasonalEffectsEnabled) {
+        SeasonalSessionManager.buildHomeSession(settings.seasonalEffectsEnabled)
+    }
+    val sessionAccent = remember(sessionInfo, settings.seasonalEffectsEnabled, palette.primaryAccent) {
+        if (settings.seasonalEffectsEnabled) Color(sessionInfo.vibe.accentHex) else palette.primaryAccent
     }
     val filteredSections = remember(homeState.sections, settings.hideVideosFromHome) {
         if (!settings.hideVideosFromHome) homeState.sections
@@ -126,17 +129,49 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { onOpenCollection(sessionInfo.browseToken) }
+                        .padding(vertical = 2.dp, horizontal = 2.dp)
+                ) {
                     Text(
-                        text = greeting,
-                        style = MaterialTheme.typography.displaySmall,
-                        color = Color.White
+                        text = sessionInfo.headline,
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontSize = 27.sp,
+                            lineHeight = 31.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = "VelvetAudio Studio",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.primaryAccent
-                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = sessionAccent.copy(alpha = 0.16f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = sessionAccent,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = sessionInfo.subtitle,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = sessionAccent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
 
                 Row(
@@ -411,6 +446,15 @@ fun HomeScreen(
             }
         }
 
+        if (!settings.hideFindYourMood && moods.isNotEmpty()) {
+            item {
+                FindYourMoodRow(
+                    moods = moods,
+                    onOpenCollection = onOpenCollection
+                )
+            }
+        }
+
         itemsIndexed(remainingSections, key = { idx, section -> "home_sec_${idx}_${section.id}" }) { _, section ->
             HomeSectionBlock(
                 section = section,
@@ -436,6 +480,9 @@ fun ExploreScreen(
 ) {
     val palette = LocalArtworkPalette.current
     val compactLandscape = isCompactLandscapeScreen()
+    val visibleMoods = remember(exploreState.moods) {
+        exploreState.moods.ifEmpty { InnertubeClient.curatedMoodChipsFallback() }
+    }
 
     LazyColumn(
         modifier = modifier
@@ -485,50 +532,12 @@ fun ExploreScreen(
             }
         }
 
-        if (!hideFindYourMood && exploreState.moods.isNotEmpty()) {
+        if (!hideFindYourMood && visibleMoods.isNotEmpty()) {
             item {
-                Column {
-                    Text(
-                        text = "Find Your Mood",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 20.dp)
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        itemsIndexed(exploreState.moods, key = { idx, chip -> "mood_${idx}_${chip.browseId}" }) { _, chip ->
-                            Box(
-                                modifier = Modifier
-                                    .width(142.dp)
-                                    .height(102.dp)
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(
-                                        Brush.linearGradient(
-                                            colors = listOf(
-                                                Color(chip.accentHex),
-                                                Color(chip.accentHex).copy(alpha = 0.55f)
-                                            )
-                                        )
-                                    )
-                                    .clickable { onOpenCollection(chip.browseId) }
-                                    .padding(14.dp),
-                                contentAlignment = Alignment.BottomStart
-                            ) {
-                                Text(
-                                    text = chip.title,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
+                FindYourMoodRow(
+                    moods = visibleMoods,
+                    onOpenCollection = onOpenCollection
+                )
             }
         }
 
@@ -546,6 +555,55 @@ fun ExploreScreen(
                 onDiscoveryClick = onDiscoveryClick,
                 onTrackMoreClick = onTrackMoreClick
             )
+        }
+    }
+}
+
+@Composable
+private fun FindYourMoodRow(
+    moods: List<MoodChip>,
+    onOpenCollection: (String) -> Unit
+) {
+    Column {
+        Text(
+            text = "Find Your Mood",
+            style = MaterialTheme.typography.titleLarge,
+            color = Color.White,
+            modifier = Modifier.padding(horizontal = 20.dp)
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            itemsIndexed(moods, key = { idx, chip -> "mood_${idx}_${chip.browseId}" }) { _, chip ->
+                Box(
+                    modifier = Modifier
+                        .width(144.dp)
+                        .height(98.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    Color(chip.accentHex),
+                                    Color(chip.accentHex).copy(alpha = 0.52f)
+                                )
+                            )
+                        )
+                        .clickable { onOpenCollection(InnertubeClient.encodeMoodBrowseToken(chip)) }
+                        .padding(14.dp),
+                    contentAlignment = Alignment.BottomStart
+                ) {
+                    Text(
+                        text = chip.title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
         }
     }
 }

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SurroundSound
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Wifi
@@ -62,6 +63,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.velvetaudio.player.BuildConfig
 import com.velvetaudio.player.data.local.prefs.UserSettings
 import com.velvetaudio.player.domain.model.AudioQualityPreference
 import com.velvetaudio.player.domain.model.SleepTimerState
@@ -82,6 +84,8 @@ fun SettingsScreen(
     storageStats: StorageStats,
     sleepTimerState: SleepTimerState,
     backupStatus: String?,
+    isCheckingUpdate: Boolean = false,
+    updateCheckStatus: String? = null,
     sheetCallbacks: SettingsSheetCallbacks,
     onBack: () -> Unit,
     onOpenAccounts: () -> Unit,
@@ -90,6 +94,7 @@ fun SettingsScreen(
     onNavigatePage: (SettingsPageRoute) -> Unit = {},
     onDirectSourceToggle: (Boolean) -> Unit,
     onSpatialAtmosToggle: (Boolean) -> Unit,
+    onCheckUpdates: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalArtworkPalette.current
@@ -362,12 +367,12 @@ fun SettingsScreen(
                     SettingCategoryItem(SettingsPageRoute.DOWNLOADS, Icons.Rounded.DownloadForOffline, "Downloads", listOf("downloads", "offline", "wifi", "liked", "lyrics")),
                     SettingCategoryItem(SettingsPageRoute.PLAYBACK, Icons.Rounded.PlayCircleOutline, "Playback", listOf("playback", "crossfade", "automix", "performance", "bit-perfect", "dac", "gapless", "silence", "normalization", "profile", "10-band", "equalizer")),
                     SettingCategoryItem(SettingsPageRoute.CONTENT_PREFS, Icons.Rounded.Videocam, "Content Preferences", listOf("content", "explicit", "video", "region", "recents", "mood")),
-                    SettingCategoryItem(SettingsPageRoute.APPEARANCE, Icons.Rounded.Brush, "Appearance", listOf("appearance", "theme", "liquid", "glass", "progressive", "cellular", "font", "blur", "lyrics", "romanized", "translation", "widget", "tint")),
+                    SettingCategoryItem(SettingsPageRoute.APPEARANCE, Icons.Rounded.Brush, "Appearance", listOf("appearance", "theme", "liquid", "glass", "progressive", "cellular", "font", "blur", "lyrics", "romanized", "translation", "widget", "tint", "seasonal", "christmas", "snowfall", "new year", "effects")),
                     SettingCategoryItem(SettingsPageRoute.PERFORMANCE, Icons.Rounded.Speed, "Performance", listOf("performance", "refresh", "120hz", "90hz", "prefetch", "cache")),
                     SettingCategoryItem(SettingsPageRoute.LOCAL_MUSIC, Icons.Rounded.Home, "Local Music", listOf("local", "flac", "mp3", "scan", "folders")),
                     SettingCategoryItem(SettingsPageRoute.STORAGE, Icons.Rounded.Storage, "Storage", listOf("storage", "cache", "space", "lyrics", "downloads")),
                     SettingCategoryItem(SettingsPageRoute.BACKUP_RESTORE, Icons.Rounded.Archive, "Backup and Restore", listOf("backup", "restore", "export", "import", "json", "replay", "genres", "drive")),
-                    SettingCategoryItem(SettingsPageRoute.MISCELLANEOUS, Icons.Rounded.MoreHoriz, "Miscellaneous", listOf("misc", "sleep", "timer", "swipe", "stats", "best part", "alignment", "icon", "log", "logs", "logging", "debug", "diagnostics")),
+                    SettingCategoryItem(SettingsPageRoute.MISCELLANEOUS, Icons.Rounded.MoreHoriz, "Miscellaneous", listOf("misc", "sleep", "timer", "swipe", "stats", "best part", "alignment", "icon", "log", "logs", "logging", "debug", "diagnostics", "update", "updates", "release", "github", "version")),
                     SettingCategoryItem(SettingsPageRoute.LANGUAGE, Icons.Rounded.Language, "Language", listOf("language", "english", "hindi", "tamil", "malayalam"))
                 ).filter { item ->
                     q.isEmpty() || item.title.contains(q, true) || item.keywords.any { it.contains(q, true) }
@@ -389,8 +394,8 @@ fun SettingsScreen(
                 }
             }
 
-            // VelvetAudio Tools & Spotify Quick Card
-            if (matches("equalizer", "studio", "spotify", "import")) {
+            // VelvetAudio Tools & Updates Card
+            if (matches("equalizer", "studio", "spotify", "import", "update", "updates", "release", "github", "version")) {
                 item {
                     GlassSettingsCard {
                         SettingsChevronRow(
@@ -406,6 +411,14 @@ fun SettingsScreen(
                             subtitle = "Bring public playlists into VelvetAudio",
                             onClick = onOpenSpotifyImport
                         )
+                        SettingsDivider()
+                        SettingsChevronRow(
+                            icon = Icons.Rounded.Sync,
+                            title = if (isCheckingUpdate) "Checking GitHub releases..." else "Check for GitHub updates",
+                            subtitle = updateCheckStatus ?: "Current version v${BuildConfig.VERSION_NAME}",
+                            trailingLabel = "v${BuildConfig.VERSION_NAME}",
+                            onClick = onCheckUpdates
+                        )
                     }
                 }
             }
@@ -419,7 +432,7 @@ fun SettingsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "velvetaudio 1.5.0  •  Liquid Glass Audio Engine",
+                        text = "velvetaudio ${BuildConfig.VERSION_NAME}  •  Liquid Glass Audio Engine",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.45f),
                         textAlign = TextAlign.Center
